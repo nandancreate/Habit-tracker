@@ -3,14 +3,17 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "engines": { "node": ">=20.6.0" },
+  "engines": {
+    "node": ">=20.6.0"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "server": "node --env-file=.env server/index.js"
+    "server": "node server/index.js"
   },
   "dependencies": {
+    "dotenv": "^18.0.10",
     "express": "^4.21.2",
     "google-auth-library": "^11.3.4",
     "lucide-react": "^0.468.0",

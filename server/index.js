@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import mongoose from 'mongoose';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -109,4 +110,4 @@ app.use((error, _req, res, _next) => res.status(500).json({ message: error.messa
 const port = process.env.PORT || 4000;
 const mongoUri = process.env.MONGODB_URI;
 if (!mongoUri) console.warn('MONGODB_URI is not set. Add it to your environment to start the API.');
-else mongoose.connect(mongoUri).then(() => app.listen(port, () => console.log(`Habit API listening on ${port}`))).catch(error => { console.error('MongoDB connection failed:', error.message); process.exit(1); });
+else mongoose.connect(mongoUri).then(() => app.listen(port, '0.0.0.0', () => console.log(`Habit API listening on ${port}`))).catch(error => { console.error('MongoDB connection failed:', error.message); process.exit(1); });
