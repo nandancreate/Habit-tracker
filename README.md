@@ -1,6 +1,11 @@
 # Daymark
 
 A responsive habit tracker built with React, Vite, Express, and MongoDB. It includes account-scoped habits, email/password registration, Google sign-in, streaks, dark mode, and data export.
+## Screenshots
+
+![Overview](screenshots/overview.png)
+![My habits](screenshots/habits.png)
+![Streaks](screenshots/streaks.png)
 
 ## Run locally
 
