@@ -1,115 +1,1130 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDownLeft, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Flame, Footprints, Leaf, Menu, Moon, Pencil, Plus, Search, Settings2, Sparkles, Sun, Target, Waves, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import {
+  BookOpen,
+  CalendarDays,
+  CheckSquare,
+  Download,
+  HardDrive,
+  Menu,
+  Moon,
+  Plus,
+  Share2,
+  Sun,
+  X,
+} from 'lucide-react';
+import StintLogo from './components/StintLogo';
+import InsightsView from './components/InsightsView';
+import NewRitualModal from './components/NewRitualModal';
+import PlannedRestModal from './components/PlannedRestModal';
+import RitualsView from './components/RitualsView';
+import ShareMomentumModal from './components/ShareMomentumModal';
+import DataBackupModal from './components/DataBackupModal';
+import HashImportDialog from './components/HashImportDialog';
+import Toast from './components/Toast';
+import TodayView from './components/TodayView';
+import {
+  CATEGORIES,
+  getDailyMark,
+  getHabitLog,
+  loadBackupMeta,
+  loadDailyMarks,
+  loadHabitLogs,
+  loadHabitMetaMap,
+  loadUserProfile,
+  mergeHabitsWithMeta,
+  migrateLogsFromHabits,
+  normalizeCategory,
+  removeHabitMeta,
+  removeLogsForHabit,
+  restoreLogsForHabit,
+  saveBackupMeta,
+  saveDailyMarks,
+  saveHabitLogs,
+  saveHabitMetaMap,
+  saveUserProfile,
+  seedInitialBehavioralState,
+  setDailyMark,
+  setHabitLog,
+  setHabitMeta,
+  stepHabitCounter,
+  updateUserProfile,
+} from './utils/behavioral';
+import {
+  HASH_PREFIX,
+  decodeSnapshotFromHash,
+  detectStorageRisk,
+  encodeSnapshotToHash,
+  exportBackup,
+  mergeBackup,
+  requestPersistentStorage,
+  saveBackupToFileHandle,
+  serializeBackupFilename,
+} from './utils/backupUtils';
+import {
+  INITIAL_HABITS,
+  STORAGE_KEYS,
+  dateKey,
+  getWeekDates,
+  migrateStorageKeys,
+} from './utils/habits';
 
-const initial = [
-  { id: 1, name: 'Morning pages', category: 'Mindfulness', icon: 'book', color: '#e8c79e', goal: 'Every day', done: [] },
-  { id: 2, name: 'Move your body', category: 'Health', icon: 'move', color: '#a8c6b0', goal: 'Every day', done: [] },
-  { id: 3, name: 'Read 20 pages', category: 'Learning', icon: 'read', color: '#c4b8d7', goal: '5 days / week', done: [] },
-  { id: 4, name: 'Evening wind-down', category: 'Mindfulness', icon: 'moon', color: '#e9c2ae', goal: 'Every day', done: [] },
+const CATEGORY_ACCENTS = {
+  Mindfulness: 'var(--sage)',
+  Movement: 'var(--terracotta)',
+  Reading: 'var(--ochre)',
+  'Deep Work': 'var(--slateink)',
+};
+
+const NAV_ITEMS = [
+  { id: 'Today', label: 'Today', icon: CheckSquare },
+  { id: 'Insights', label: 'Insights & Marks', icon: CalendarDays },
+  { id: 'Rituals', label: 'Rituals', icon: BookOpen },
 ];
-const icons = { book: BookOpen, move: Footprints, read: BookOpen, moon: Moon, leaf: Leaf, waves: Waves, target: Target };
-const weekdays = ['M','T','W','T','F','S','S'];
-const dateText = new Intl.DateTimeFormat('en', { weekday:'long', month:'long', day:'numeric' }).format(new Date());
-const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-const dayStreak = (habit) => {
-  const dates = new Set(habit.done || []);
-  const cursor = new Date();
-  if (!dates.has(dateKey(cursor))) cursor.setDate(cursor.getDate()-1);
-  let count = 0;
-  while (dates.has(dateKey(cursor))) { count++; cursor.setDate(cursor.getDate()-1); }
-  return count;
+
+const pageFromHash = () => {
+  const hash = window.location.hash.replace(/^#/, '').toLowerCase();
+  const match = NAV_ITEMS.find((item) => item.id.toLowerCase() === hash);
+  return match ? match.id : 'Today';
 };
-const apiBase = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
-const api = async (path, options = {}) => {
-  const token = localStorage.getItem('daymark-session');
-  const response = await fetch(`${apiBase}${path}`, { ...options, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) } });
-  if (!response.ok) throw new Error(`API request failed (${response.status})`);
-  return response.status === 204 ? null : response.json();
-};
-const fromApi = (habit) => ({ ...habit, id: habit._id, done: (habit.completions || []).map(value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : dateKey(new Date(value))) });
-const toApi = (habit) => ({ name: habit.name, category: habit.category, icon: habit.icon, color: habit.color, goal: habit.goal, completions: habit.done || [] });
+
 function App() {
-  const [habits, setHabits] = useState(() => { try { return JSON.parse(localStorage.getItem('daymark-habits')) || initial; } catch { return initial; } });
-  const [account, setAccount] = useState(null);
-  const [activeDate, setActiveDate] = useState(dateKey(new Date()));
-  const [page, setPage] = useState('Overview');
-  const [theme, setTheme] = useState(() => localStorage.getItem('daymark-theme') || 'light');
-  const [thought, setThought] = useState(() => localStorage.getItem('daymark-thought') || 'Small steps every day add up to big change.');
-  const [editingThought, setEditingThought] = useState(false);
+  migrateStorageKeys();
+
+  const [rawHabits, setRawHabits] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.HABITS)) || INITIAL_HABITS;
+    } catch {
+      return INITIAL_HABITS;
+    }
+  });
+  const [metaMap, setMetaMap] = useState(() => {
+    const existing = loadHabitMetaMap();
+    if (Object.keys(existing).length > 0) return existing;
+    const seeded = seedInitialBehavioralState(INITIAL_HABITS);
+    saveHabitMetaMap(seeded.metaMap);
+    return seeded.metaMap;
+  });
+  const [logsMap, setLogsMap] = useState(() => {
+    const existing = loadHabitLogs();
+    if (Object.keys(existing).length > 0) return existing;
+    try {
+      const hasSavedHabits = Boolean(localStorage.getItem(STORAGE_KEYS.HABITS));
+      if (!hasSavedHabits) {
+        const seeded = seedInitialBehavioralState(INITIAL_HABITS);
+        saveHabitLogs(seeded.logsMap);
+        return seeded.logsMap;
+      }
+      const initial = JSON.parse(localStorage.getItem(STORAGE_KEYS.HABITS)) || INITIAL_HABITS;
+      return migrateLogsFromHabits(initial);
+    } catch {
+      return {};
+    }
+  });
+  const [dailyMarks, setDailyMarks] = useState(() => {
+    const existing = loadDailyMarks();
+    if (Object.keys(existing).length > 0) return existing;
+    if (!localStorage.getItem(STORAGE_KEYS.HABITS)) {
+      const seeded = seedInitialBehavioralState(INITIAL_HABITS);
+      saveDailyMarks(seeded.marksMap);
+      return seeded.marksMap;
+    }
+    return {};
+  });
+
+  const [userProfile, setUserProfile] = useState(() => loadUserProfile());
+  const [backupMeta, setBackupMeta] = useState(() => loadBackupMeta());
+  const [storagePersisted, setStoragePersisted] = useState(
+    () => Boolean(loadBackupMeta().persistentStorageGranted)
+  );
+  const [activeDate, setActiveDate] = useState(() => dateKey(new Date()));
+  const [page, setPage] = useState(pageFromHash);
+  const [theme, setTheme] = useState(() => localStorage.getItem(STORAGE_KEYS.THEME) || 'light');
+  const [categoryFilter, setCategoryFilter] = useState('All');
+
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [profileMenu, setProfileMenu] = useState(false);
-  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('daymark-theme', theme); }, [theme]);
-  const [apiStatus, setApiStatus] = useState('connecting');
+  const [ritualModalOpen, setRitualModalOpen] = useState(false);
+  const [editingHabit, setEditingHabit] = useState(null);
+  const [restTarget, setRestTarget] = useState(null); // { habit, log }
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [backupModalOpen, setBackupModalOpen] = useState(false);
+  const [hashImportState, setHashImportState] = useState({
+    open: false,
+    payload: null,
+    error: '',
+  });
+  const [toast, setToast] = useState(null);
+
+  const profileMenuRef = useRef(null);
+  const toastTimerRef = useRef(null);
+
+  const habits = useMemo(
+    () => mergeHabitsWithMeta(rawHabits, metaMap),
+    [rawHabits, metaMap]
+  );
+
+  const showToast = useCallback((message, actionLabel, onAction, durationMs = 2200) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    const id = `${Date.now()}-${Math.random()}`;
+    setToast({ id, message, actionLabel, onAction });
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast((curr) => (curr?.id === id ? null : curr));
+    }, durationMs);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem(STORAGE_KEYS.THEME, theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#161412' : '#F7F5F0');
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    if (window.location.hash.startsWith(HASH_PREFIX)) return;
+    const targetHash = `#${page.toLowerCase()}`;
+    if (window.location.hash !== targetHash) {
+      window.history.replaceState(null, '', targetHash);
+    }
+  }, [page]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if (window.location.hash.startsWith(HASH_PREFIX)) return;
+      setPage(pageFromHash());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   useEffect(() => {
     let active = true;
-    if (!localStorage.getItem('daymark-session')) { setApiStatus('offline'); return () => { active = false; }; }
-    api('/auth/me').then(user => { if (active) setAccount(user); return api('/habits'); }).then(items => { if (!active) return; const next = items.map(fromApi); setHabits(next); localStorage.setItem('daymark-habits', JSON.stringify(next)); setApiStatus('connected'); }).catch(() => { if (active) { localStorage.removeItem('daymark-session'); setAccount(null); setApiStatus('offline'); } });
-    return () => { active = false; };
+    requestPersistentStorage().then(({ supported, persisted }) => {
+      if (!active || !supported) return;
+      const nextMeta = saveBackupMeta({ persistentStorageGranted: persisted });
+      setBackupMeta(nextMeta);
+      setStoragePersisted(persisted);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
-  const [showAdd, setShowAdd] = useState(false); const [name, setName] = useState(''); const [category, setCategory] = useState('Mindfulness'); const [search, setSearch] = useState('');
-  const persist = (next) => { setHabits(next); localStorage.setItem('daymark-habits', JSON.stringify(next)); };
-  const toggle = async (id) => {
-    const habit = habits.find(h => h.id === id); if (!habit) return;
-    const done = (habit.done || []).includes(activeDate) ? habit.done.filter(d => d !== activeDate) : [...(habit.done || []), activeDate];
-    persist(habits.map(h => h.id === id ? { ...h, done } : h));
-    if (apiStatus === 'connected') try { const saved = await api(`/habits/${id}/completions`, { method: 'PATCH', body: JSON.stringify({ date: activeDate }) }); persist(habits.map(h => h.id === id ? fromApi(saved) : h)); } catch { setApiStatus('offline'); }
-  };
-  const addHabit = async (e) => { e.preventDefault(); if (!name.trim()) return; const habit = { id: Date.now(), name: name.trim(), category, icon: 'leaf', color: '#b8cdb7', goal: 'Every day', done: [] }; persist([...habits, habit]); if (apiStatus === 'connected') try { const saved = fromApi(await api('/habits', { method: 'POST', body: JSON.stringify(toApi(habit)) })); persist([...habits, saved]); } catch { setApiStatus('offline'); } setName(''); setShowAdd(false); };
-  const visible = habits.filter(h => h.name.toLowerCase().includes(search.toLowerCase()));
-  const complete = habits.filter(h => (h.done || []).includes(activeDate)).length;
-  const week = Array.from({length:7}, (_,i) => { const d = new Date(); const monday = (d.getDay()+6)%7; d.setDate(d.getDate()-monday+i); return d; });
-  const activeDay = week.findIndex(d => dateKey(d) === activeDate);
-  const weekly = useMemo(() => { const dates = week.map(dateKey); const total = habits.reduce((n,h)=>n+dates.filter(d=>(h.done||[]).includes(d)).length,0); return Math.round(total / Math.max(1,habits.length*7)*100); }, [habits]);
-  const removeHabit = async (id) => { if (window.confirm('Delete this habit and its check-in history?')) { persist(habits.filter(h => h.id !== id)); if (apiStatus === 'connected') try { await api(`/habits/${id}`, { method: 'DELETE' }); } catch { setApiStatus('offline'); } } };
-  const signedIn = useCallback((result) => { localStorage.setItem('daymark-session', result.token); setAccount(result.user); setApiStatus('connected'); api('/habits').then(items => { const next = items.map(fromApi); setHabits(next); localStorage.setItem('daymark-habits', JSON.stringify(next)); }).catch(() => setApiStatus('offline')); }, []);
-  const signOut = async () => { try { await api('/auth/logout', { method: 'POST' }); } catch {} localStorage.removeItem('daymark-session'); setAccount(null); setHabits([]); };
-  if (!account) return <AuthScreen onSignedIn={signedIn}/>;
-  return <div className="app-shell">
-    <aside className="sidebar">
-      <div className="nav-label">MENU</div><nav>{[['Overview',Activity],['My habits',Target],['Streaks',Flame],['Settings',Settings2]].map(([label,Icon])=><button key={label} className={`nav-item ${page===label?'selected':''}`} onClick={()=>setPage(label)}><Icon size={17}/>{label}{label==='Overview'&&<span className="nav-count">{complete}/{habits.length}</span>}</button>)}</nav>
-      <div className="nav-label focus-label">YOUR FOCUS</div><div className="focus-item"><i style={{background:'#d7b48c'}}/> Mindfulness <span>2</span></div><div className="focus-item"><i style={{background:'#8fac99'}}/> Health <span>1</span></div><div className="focus-item"><i style={{background:'#a899bd'}}/> Learning <span>1</span></div>
-      <div className="sidebar-bottom"><button className="quote" onClick={()=>setEditingThought(true)} aria-label="Edit your personal thought"><Sparkles size={15}/><Pencil size={13} className="quote-edit"/><p>{thought || 'Click to add your thought…'}</p><span>{thought?'Your thought · Click to edit':'Add a personal thought'}</span></button><div className="profile"><div className="avatar dark">{account.name?.[0]?.toUpperCase()||'U'}</div><div><b>{account.name}</b><small>{account.email}</small></div><button className="signout-button" onClick={()=>setProfileMenu(!profileMenu)} aria-label="Open account menu" title="Account menu"><Menu size={16}/></button>{profileMenu&&<div className="profile-menu"><b>Signed in as</b><span>{account.email}</span><button onClick={signOut}>Switch account</button><button onClick={signOut}>Sign out</button></div>}</div></div>
-    </aside>
-    <main className="main"><header className="topbar"><div className="topbar-brand"><span className="brand-mark"><DaymarkMark/></span><span>daymark</span></div><div className="top-actions"><label className="nav-search"><Search size={17}/><input type="search" aria-label="Search habits" value={search} onFocus={()=>setPage('My habits')} onChange={e=>{setSearch(e.target.value);setPage('My habits')}} placeholder="Search habits…"/><button type="button" className="search-clear" aria-label="Clear habit search" onClick={()=>setSearch('')} style={{display:search?'grid':'none'}}><X size={14}/></button></label><button className="icon-button theme-toggle" aria-label={`Switch to ${theme==='light'?'dark':'light'} mode`} onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={17}/>:<Sun size={17}/>}</button></div></header>
-      <section className="welcome"><div><div className="eyebrow">{dateText.toUpperCase()} <span>·</span> YOUR DAILY CHECK-IN</div><h1>A little progress<br/><em>goes a long way.</em></h1><p>Show up for yourself today. The rest will follow.</p></div></section>
-      <section className="summary"><div className="summary-main"><div className="summary-title">TODAY'S PROGRESS <span className="live-dot"/> <small>IN MOTION</small></div><div className="progress-row"><div className="progress-track"><i style={{width:`${habits.length?complete/habits.length*100:0}%`}}/></div><strong>{complete}<small> / {habits.length}</small></strong></div><div className="progress-caption">{complete===habits.length && habits.length ? 'You showed up for every habit today. Beautiful work.' : `${habits.length-complete} ${habits.length-complete===1?'habit':'habits'} left in your daily practice`}</div></div><div className="summary-stat"><div className="stat-icon flame"><Flame size={17}/></div><div><small>BEST STREAK</small><b>{Math.max(0,...habits.map(dayStreak))} <i>days</i></b></div></div><div className="summary-stat"><div className="stat-icon trend"><ArrowUpRight size={17}/></div><div><small>THIS WEEK</small><b>{weekly}<i>% done</i></b></div></div></section>
-      {page==='Settings' ? <section className="settings-page"><div className="section-kicker">PREFERENCES</div><h2>Settings</h2><p>Make Daymark feel right for you.</p><article className="settings-card"><div><b>Appearance</b><small>Choose how Daymark looks on this device.</small></div><div className="theme-options"><button className={theme==='light'?'chosen':''} onClick={()=>setTheme('light')}><Sun size={17}/> Light</button><button className={theme==='dark'?'chosen':''} onClick={()=>setTheme('dark')}><Moon size={17}/> Dark</button></div></article><article className="settings-card"><div><b>Your habit data</b><small>Download a copy of your habits and check-in history.</small></div><button className="settings-action" onClick={()=>{const blob=new Blob([JSON.stringify({habits,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='daymark-habits.json';link.click();URL.revokeObjectURL(link.href)}}>Export data</button></article><article className="settings-card"><div><b>Daily reminder</b><small>Use your device reminder to build a consistent check-in routine.</small></div><span className="settings-note">Coming soon</span></article></section> : page==='Streaks' ? <section className="streaks-page"><div className="streaks-main"><div className="section-kicker">YOUR CONSISTENCY</div><h2>Streaks & milestones</h2><div className="streak-grid">{habits.map(h=><article className="streak-card" key={h.id}><span>{h.name}</span><b><Flame size={18}/>{dayStreak(h)} <small>day streak</small></b><small>Longest run is based on your check-in history</small></article>)}</div></div><aside className="streaks-side"><Heatmap habits={habits}/></aside></section> : <div className={page==='My habits'?'habits-page':''}><section className="habits-section"><div className="section-head"><div><div className="section-kicker">YOUR ROUTINE</div><h2>{page==='My habits'?'All habits':'Daily habits'} <span>{habits.length}</span></h2></div><div className="head-tools"><label className="search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a habit"/></label><button className="add-button" onClick={()=>setShowAdd(true)}><Plus size={16}/> Add habit</button></div></div>
-      <div className="week-card"><div className="week-label"><span>THIS WEEK</span></div><div className="week-days">{week.map((d,i)=><button className={`day ${activeDate===dateKey(d)?'active':''} ${dateKey(d)===dateKey(new Date())?'today':''}`} key={i} onClick={()=>setActiveDate(dateKey(d))}><small>{weekdays[i]}</small><b>{d.getDate()}</b><i className={habits.some(h=>(h.done||[]).includes(dateKey(d)))?'past':''}/></button>)}</div><span className="week-caption">Your week, one day at a time</span></div>
-      <div className="list-head"><span>HABIT</span><span>GOAL</span><span>STREAK</span><span>TODAY</span></div>
-      <div className="habit-list">{visible.map(h=>{const Icon=icons[h.icon]||Leaf;const checked=(h.done||[]).includes(activeDate);const streak=dayStreak(h);return <article className={`habit-card ${checked?'is-done':''}`} key={h.id}><div className="habit-name"><span className="habit-icon" style={{background:h.color}}><Icon size={18}/></span><div><b>{h.name}</b><small>{h.category}</small></div></div><div className="goal">{h.goal}</div><div className="streak"><Flame size={15} fill={streak?'#d68d57':'none'}/><b>{streak}</b><small>days</small></div><button aria-label={`Mark ${h.name} complete`} className={`check-button ${checked?'checked':''}`} onClick={()=>toggle(h.id)}>{checked&&<Check size={17}/>}</button><button className="delete-habit" aria-label={`Delete ${h.name}`} onClick={()=>removeHabit(h.id)}><X size={15}/></button></article>})}{!visible.length&&<div className="empty">No habits found. Try another search or add a new habit.</div>}</div>
-      <button className="add-inline" onClick={()=>setShowAdd(true)}><Plus size={16}/> Add another habit</button>
-      <footer>CONSISTENCY OVER INTENSITY <span>✳</span> KEEP SHOWING UP</footer></section></div>}
-    </main>
-    {showAdd&&<div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setShowAdd(false)}><form className="modal" onSubmit={addHabit}><button type="button" className="close" onClick={()=>setShowAdd(false)}><X size={18}/></button><div className="modal-icon"><Plus size={19}/></div><div className="section-kicker">MAKE A LITTLE SPACE</div><h2>Start a new habit</h2><p>Choose something small you can return to.</p><label className="field-label">HABIT NAME<input autoFocus value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Drink a glass of water" maxLength={48}/></label><label className="field-label">FOCUS AREA<select value={category} onChange={e=>setCategory(e.target.value)}><option>Mindfulness</option><option>Health</option><option>Learning</option><option>Personal</option></select></label><div className="modal-actions"><button type="button" className="cancel" onClick={()=>setShowAdd(false)}>Cancel</button><button className="add-button" type="submit"><Plus size={16}/> Create habit</button></div></form></div>}
-    {editingThought&&<div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setEditingThought(false)}><form className="modal thought-modal" onSubmit={e=>{e.preventDefault();localStorage.setItem('daymark-thought',thought.trim());setThought(thought.trim());setEditingThought(false)}}><button type="button" className="close" onClick={()=>setEditingThought(false)}><X size={18}/></button><div className="modal-icon"><Sparkles size={18}/></div><div className="section-kicker">A NOTE TO YOURSELF</div><h2>Your thought</h2><p>Write a reminder, intention, or idea you want to keep close.</p><label className="field-label">YOUR NOTE<textarea autoFocus maxLength={240} rows={4} value={thought} onChange={e=>setThought(e.target.value)} placeholder="What would you like to remember?"/></label><div className="modal-actions"><button type="button" className="cancel" onClick={()=>{setThought(localStorage.getItem('daymark-thought')||'Small steps every day add up to big change.');setEditingThought(false)}}>Cancel</button><button type="button" className="cancel" onClick={()=>setThought('')}>Clear</button><button className="add-button" type="submit">Save thought</button></div></form></div>}
-  </div>
-}
-function Heatmap({ habits }) {
-  const days = Array.from({ length: 84 }, (_, index) => { const d = new Date(); d.setDate(d.getDate() - (83-index)); return d; });
-  const countFor = (date) => habits.filter(h => (h.done || []).includes(dateKey(date))).length;
-  const today = dateKey(new Date());
-  const thisWeek = days.slice(-7).reduce((n,d)=>n+countFor(d),0);
-  const thisMonth = days.filter(d=>d.getMonth()===new Date().getMonth()).reduce((n,d)=>n+countFor(d),0);
-  const todayCount = countFor(new Date());
-  return <><div className="streak-periods"><article><small>DAILY</small><b>{todayCount}<i> check-ins</i></b></article><article><small>THIS WEEK</small><b>{thisWeek}<i> check-ins</i></b></article><article><small>THIS MONTH</small><b>{thisMonth}<i> check-ins</i></b></article></div><section className="heatmap-card"><div className="section-kicker">LAST 12 WEEKS</div><h3>Consistency map</h3><p>Your check-ins, one day at a time.</p><div className="heatmap-grid">{days.map((d,i)=>{const count=countFor(d);return <i key={i} className={`heat-cell level-${count===0?0:count===1?1:count<=3?2:3}`} title={`${dateKey(d)} · ${count} completed`}/>})}</div><div className="heatmap-legend"><span>Less</span><i className="level-0"/><i className="level-1"/><i className="level-2"/><i className="level-3"/><span>More</span></div><small className="heat-today">Today: {todayCount} of {habits.length} habits complete</small></section></>;
-}
-function AuthScreen({ onSignedIn }) {
-  const [mode, setMode] = useState('login');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [googleReady, setGoogleReady] = useState(false);
+
   useEffect(() => {
-    let live = true;
-    api('/auth/config').then(({googleClientId}) => {
-      if (!live || !googleClientId) return;
-      const setup = () => { if (window.google?.accounts?.id) { window.google.accounts.id.initialize({client_id:googleClientId,callback:async response=>{try{onSignedIn(await api('/auth/google',{method:'POST',body:JSON.stringify({credential:response.credential})}))}catch(e){setError(e.message)}}});window.google.accounts.id.renderButton(document.getElementById('google-signin'),{theme:'outline',size:'large',shape:'rectangular',width:280,text:'continue_with'});setGoogleReady(true); } };
-      if(window.google?.accounts?.id) setup(); else { const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=setup;document.head.appendChild(script); }
-    }).catch(()=>{});
-    return ()=>{live=false};
-  },[onSignedIn]);
-  const submit=async e=>{e.preventDefault();setError('');try{const result=await api(`/auth/${mode}`,{method:'POST',body:JSON.stringify({name,email,password})});onSignedIn(result)}catch(e){setError(e.message)}};
-  return <main className="auth-page"><form className="auth-card" onSubmit={submit}><div className="auth-brand"><span className="brand-mark"><DaymarkMark/></span><b>daymark</b></div><div className="section-kicker">YOUR PERSONAL HABIT SPACE</div><h1>{mode==='login'?'Welcome back':'Create your account'}</h1><p>{mode==='login'?'Sign in to continue your routine.':'Start building habits that stick.'}</p>{mode==='register'&&<label className="field-label">NAME<input required autoComplete="name" value={name} onChange={e=>setName(e.target.value)} maxLength={80} placeholder="Your name"/></label>}<label className="field-label">EMAIL<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label className="field-label">PASSWORD<input required type="password" autoComplete={mode==='login'?'current-password':'new-password'} minLength={8} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/></label>{error&&<div className="auth-error">{error}</div>}<button className="add-button auth-submit" type="submit">{mode==='login'?'Sign in':'Create account'}</button><div className="auth-divider"><span>OR</span></div><div id="google-signin" className="google-signin"/><small className="google-note">{googleReady?'Continue securely with Google.':'Google sign-in needs a configured OAuth client ID.'}</small><button type="button" className="auth-switch" onClick={()=>{setMode(mode==='login'?'register':'login');setError('')}}>{mode==='login'?"Don't have an account? Create one":"Already have an account? Sign in"}</button></form></main>;
+    const rawHash = window.location.hash;
+    if (!rawHash.startsWith(HASH_PREFIX)) return undefined;
+    let active = true;
+    decodeSnapshotFromHash(rawHash)
+      .then((payload) => {
+        if (!active) return;
+        setHashImportState({ open: true, payload, error: '' });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setHashImportState({
+          open: true,
+          payload: null,
+          error: err?.message || 'Could not decode recovery link.',
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setProfileMenu(false);
+        setMobileDrawerOpen(false);
+        return;
+      }
+      const tag = document.activeElement?.tagName?.toLowerCase();
+      const typing =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        Boolean(document.activeElement?.isContentEditable);
+      if (
+        typing ||
+        ritualModalOpen ||
+        restTarget ||
+        shareModalOpen ||
+        backupModalOpen ||
+        hashImportState.open ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      ) {
+        return;
+      }
+
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        setEditingHabit(null);
+        setRitualModalOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [ritualModalOpen, restTarget, shareModalOpen, backupModalOpen, hashImportState.open]);
+
+  useEffect(() => {
+    if (!profileMenu) return undefined;
+    const onPointerDown = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setProfileMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [profileMenu]);
+
+  const updateRawHabits = useCallback((updater) => {
+    setRawHabits((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      localStorage.setItem(STORAGE_KEYS.HABITS, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const handleToggleHabit = useCallback(
+    (habitOrId) => {
+      const habitId = typeof habitOrId === 'object' ? habitOrId?.id : habitOrId;
+      const habit = habits.find((h) => h.id === habitId);
+      if (!habit) return;
+      const currentLog = getHabitLog(habitId, activeDate, logsMap);
+      const willBeDone = currentLog.status !== 'done';
+      const targetCount = habit.targetCount || 1;
+
+      const nextLogs = setHabitLog(logsMap, habitId, activeDate, {
+        status: willBeDone ? 'done' : 'none',
+        count: willBeDone ? targetCount : 0,
+        skipReason: undefined,
+      });
+      setLogsMap(nextLogs);
+      saveHabitLogs(nextLogs);
+
+      updateRawHabits((prev) =>
+        prev.map((h) => {
+          if (h.id !== habitId) return h;
+          const done = willBeDone
+            ? Array.from(new Set([...(h.done || []), activeDate]))
+            : (h.done || []).filter((d) => d !== activeDate);
+          return { ...h, done };
+        })
+      );
+    },
+    [habits, activeDate, logsMap, updateRawHabits]
+  );
+
+  const handleStepCounter = useCallback(
+    (habitOrId, deltaOrDate, maybeDelta) => {
+      const habitId = typeof habitOrId === 'object' ? habitOrId?.id : habitOrId;
+      const delta = typeof maybeDelta === 'number' ? maybeDelta : deltaOrDate;
+      const habit = habits.find((h) => h.id === habitId);
+      if (!habit) return;
+      const currentLog = getHabitLog(habitId, activeDate, logsMap);
+      const wasDone = currentLog.status === 'done';
+      const stepped = stepHabitCounter(habit, currentLog, delta);
+      const isNowDone = stepped.status === 'done';
+
+      const nextLogs = setHabitLog(logsMap, habitId, activeDate, stepped);
+      setLogsMap(nextLogs);
+      saveHabitLogs(nextLogs);
+
+      if (wasDone !== isNowDone) {
+        if (isNowDone) {
+          showToast(`${habit.name} completed`);
+        }
+        updateRawHabits((prev) =>
+          prev.map((h) => {
+            if (h.id !== habitId) return h;
+            const done = isNowDone
+              ? Array.from(new Set([...(h.done || []), activeDate]))
+              : (h.done || []).filter((d) => d !== activeDate);
+            return { ...h, done };
+          })
+        );
+      }
+    },
+    [habits, activeDate, logsMap, updateRawHabits, showToast]
+  );
+
+  const handleSelectSkipReason = useCallback(
+    (reason) => {
+      if (!restTarget?.habit) return;
+      const habitId = restTarget.habit.id;
+      const nextLogs = setHabitLog(logsMap, habitId, activeDate, {
+        status: 'skipped',
+        count: 0,
+        skipReason: reason,
+      });
+      setLogsMap(nextLogs);
+      saveHabitLogs(nextLogs);
+
+      updateRawHabits((prev) =>
+        prev.map((h) =>
+          h.id === habitId
+            ? { ...h, done: (h.done || []).filter((d) => d !== activeDate) }
+            : h
+        )
+      );
+
+      setRestTarget(null);
+      showToast(`Planned rest: ${reason}`);
+    },
+    [restTarget, logsMap, activeDate, updateRawHabits, showToast]
+  );
+
+  const handleClearSkip = useCallback(() => {
+    if (!restTarget?.habit) return;
+    const habitId = restTarget.habit.id;
+    const nextLogs = setHabitLog(logsMap, habitId, activeDate, {
+      status: 'none',
+      count: 0,
+      skipReason: undefined,
+    });
+    setLogsMap(nextLogs);
+    saveHabitLogs(nextLogs);
+    setRestTarget(null);
+    showToast('Rest removed');
+  }, [restTarget, logsMap, activeDate, showToast]);
+
+  const handleSetMood = useCallback(
+    (mood) => {
+      const existing = getDailyMark(activeDate, dailyMarks);
+      const { marksMap: nextMarks } = setDailyMark(
+        activeDate,
+        { mood, note: existing?.note || '' },
+        dailyMarks
+      );
+      setDailyMarks(nextMarks);
+    },
+    [activeDate, dailyMarks]
+  );
+
+  const handleSaveDailyMark = useCallback(
+    (data) => {
+      if (!data?.note?.trim()) return;
+      const { marksMap: nextMarks } = setDailyMark(activeDate, data, dailyMarks);
+      setDailyMarks(nextMarks);
+      showToast('Daily mark stamped');
+    },
+    [activeDate, dailyMarks, showToast]
+  );
+
+  const handleSaveRitual = useCallback(
+    (payload) => {
+      const goalLabel = payload.weeklyTarget === 7 ? 'Every day' : `${payload.weeklyTarget} days / week`;
+      const metaPatch = {
+        cue: payload.cue || '',
+        timeOfDay: payload.timeOfDay || 'anytime',
+        weeklyTarget: payload.weeklyTarget || 7,
+        targetCount: payload.targetCount || 1,
+        unit: payload.unit || '',
+      };
+
+      if (editingHabit) {
+        const id = editingHabit.id;
+        updateRawHabits((prev) =>
+          prev.map((h) =>
+            h.id === id
+              ? { ...h, name: payload.name, category: payload.category, goal: goalLabel }
+              : h
+          )
+        );
+        setMetaMap(setHabitMeta(id, metaPatch));
+        setEditingHabit(null);
+        setRitualModalOpen(false);
+        showToast('Ritual updated');
+        return;
+      }
+
+      const localId = `h-${Date.now()}`;
+      const nextHabit = {
+        id: localId,
+        name: payload.name,
+        category: payload.category,
+        icon: 'leaf',
+        color: '#4A6B53',
+        goal: goalLabel,
+        done: [],
+      };
+      updateRawHabits((prev) => [...prev, nextHabit]);
+      setMetaMap(setHabitMeta(localId, metaPatch));
+      setRitualModalOpen(false);
+      showToast('Ritual added');
+    },
+    [editingHabit, updateRawHabits, showToast]
+  );
+
+  const restoreHabit = useCallback(
+    (snapshot) => {
+      if (!snapshot?.habit) return;
+      const { habit, meta, savedLogs } = snapshot;
+
+      updateRawHabits((prev) =>
+        prev.some((h) => h.id === habit.id) ? prev : [...prev, habit]
+      );
+      if (meta) {
+        setMetaMap(setHabitMeta(habit.id, meta));
+      }
+      setLogsMap((prev) => {
+        const restoredLogs = restoreLogsForHabit(savedLogs, prev);
+        saveHabitLogs(restoredLogs);
+        return restoredLogs;
+      });
+    },
+    [updateRawHabits]
+  );
+
+  const handleDeleteHabit = useCallback(
+    (id) => {
+      const habit = rawHabits.find((h) => h.id === id);
+      if (!habit) return;
+
+      const { logsMap: nextLogs, savedLogs } = removeLogsForHabit(id, logsMap);
+      const snapshot = {
+        habit,
+        meta: metaMap[String(id)],
+        savedLogs,
+      };
+
+      updateRawHabits((prev) => prev.filter((h) => h.id !== id));
+      setMetaMap(removeHabitMeta(id));
+      setLogsMap(nextLogs);
+      saveHabitLogs(nextLogs);
+
+      showToast(
+        `Removed "${habit.name}"`,
+        'Undo',
+        () => restoreHabit(snapshot),
+        5000
+      );
+    },
+    [rawHabits, metaMap, logsMap, updateRawHabits, showToast, restoreHabit]
+  );
+
+  const appState = useMemo(
+    () => ({
+      habits,
+      habitMeta: metaMap,
+      logs: logsMap,
+      dailyMarks,
+      userProfile,
+      theme,
+    }),
+    [habits, metaMap, logsMap, dailyMarks, userProfile, theme]
+  );
+
+  const storageRisk = useMemo(() => {
+    const risk = detectStorageRisk(
+      { habits: rawHabits, logs: logsMap, backupMeta },
+      activeDate
+    );
+    return {
+      ...risk,
+      needsBackupNudge: risk.atRisk,
+      reason:
+        risk.reason === 'ephemeral_storage'
+          ? 'ephemeral'
+          : risk.reason === 'stale_backup'
+            ? 'overdue'
+            : risk.reason,
+    };
+  }, [rawHabits, logsMap, backupMeta, activeDate]);
+
+  const handleDismissBackupBanner = useCallback(() => {
+    const nextMeta = saveBackupMeta({
+      dismissedStorageBannerAt: new Date().toISOString(),
+    });
+    setBackupMeta(nextMeta);
+  }, []);
+
+  const handleUpdateName = useCallback(
+    (name) => {
+      const next = updateUserProfile({ name });
+      setUserProfile(next);
+      showToast('Profile name updated');
+    },
+    [showToast]
+  );
+
+  const handleExportBackup = useCallback(() => {
+    const backup = exportBackup(appState);
+    const json = JSON.stringify(backup, null, 2);
+    const filename = serializeBackupFilename(activeDate);
+    const blob = new Blob([json], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+
+    const nextMeta = saveBackupMeta({
+      lastExportAt: new Date().toISOString(),
+      lastBackupSizeBytes: blob.size,
+    });
+    setBackupMeta(nextMeta);
+    setProfileMenu(false);
+    showToast(`Exported ${filename}`);
+  }, [appState, activeDate, showToast]);
+
+  const handleSaveToFile = useCallback(async () => {
+    try {
+      const backup = exportBackup(appState);
+      const filename = serializeBackupFilename(activeDate);
+      const res = await saveBackupToFileHandle(backup, filename);
+      if (res.saved) {
+        const nextMeta = saveBackupMeta({
+          lastExportAt: new Date().toISOString(),
+          lastBackupSizeBytes: new Blob([JSON.stringify(backup, null, 2)]).size,
+        });
+        setBackupMeta(nextMeta);
+        showToast('Backup saved to file');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Could not save backup file');
+    }
+  }, [appState, activeDate, showToast]);
+
+  const handleGenerateHash = useCallback(async () => {
+    const backup = exportBackup(appState);
+    const hash = await encodeSnapshotToHash(backup);
+    const nextMeta = saveBackupMeta({
+      lastHashExportAt: new Date().toISOString(),
+    });
+    setBackupMeta(nextMeta);
+    return `${window.location.origin}${window.location.pathname}${hash}`;
+  }, [appState]);
+
+  const clearRecoveryHash = useCallback(() => {
+    if (window.location.hash.startsWith(HASH_PREFIX)) {
+      window.history.replaceState(null, '', `#${page.toLowerCase()}`);
+    }
+  }, [page]);
+
+  const handleImportMerge = useCallback(
+    (parsedBackup) => {
+      const merged = mergeBackup(appState, parsedBackup);
+      updateRawHabits(merged.habits);
+      saveHabitMetaMap(merged.habitMeta);
+      setMetaMap(merged.habitMeta);
+      saveHabitLogs(merged.logs);
+      setLogsMap(merged.logs);
+      saveDailyMarks(merged.dailyMarks);
+      setDailyMarks(merged.dailyMarks);
+      if (merged.userProfile) {
+        setUserProfile(saveUserProfile(merged.userProfile));
+      }
+      if (merged.theme === 'light' || merged.theme === 'dark') {
+        setTheme(merged.theme);
+      }
+      setHashImportState({ open: false, payload: null, error: '' });
+      clearRecoveryHash();
+      showToast('Backup merged');
+    },
+    [appState, updateRawHabits, clearRecoveryHash, showToast]
+  );
+
+  const handleImportReplace = useCallback(
+    (parsedBackup) => {
+      const data = parsedBackup?.data || {};
+      const nextHabits = Array.isArray(data.habits) ? data.habits : [];
+      const nextMeta = data.habitMeta || {};
+      const nextLogs = data.logs || {};
+      const nextMarks = data.dailyMarks || {};
+
+      updateRawHabits(nextHabits);
+      saveHabitMetaMap(nextMeta);
+      setMetaMap(nextMeta);
+      saveHabitLogs(nextLogs);
+      setLogsMap(nextLogs);
+      saveDailyMarks(nextMarks);
+      setDailyMarks(nextMarks);
+      if (data.userProfile) {
+        setUserProfile(saveUserProfile(data.userProfile));
+      }
+      if (data.theme === 'light' || data.theme === 'dark') {
+        setTheme(data.theme);
+      }
+      setHashImportState({ open: false, payload: null, error: '' });
+      clearRecoveryHash();
+      showToast('Backup restored');
+    },
+    [updateRawHabits, clearRecoveryHash, showToast]
+  );
+
+  const handleIgnoreHashImport = useCallback(() => {
+    setHashImportState({ open: false, payload: null, error: '' });
+    clearRecoveryHash();
+  }, [clearRecoveryHash]);
+
+  const handleResetAll = useCallback(() => {
+    localStorage.removeItem(STORAGE_KEYS.HABITS);
+    localStorage.removeItem(STORAGE_KEYS.HABIT_META);
+    localStorage.removeItem(STORAGE_KEYS.LOGS);
+    localStorage.removeItem(STORAGE_KEYS.MARKS);
+    localStorage.removeItem(STORAGE_KEYS.USER_PROFILE);
+    localStorage.removeItem(STORAGE_KEYS.BACKUP_META);
+    setRawHabits([]);
+    setMetaMap({});
+    setLogsMap({});
+    setDailyMarks({});
+    setUserProfile(loadUserProfile());
+    setBackupMeta(loadBackupMeta());
+    setBackupModalOpen(false);
+    showToast('All local data erased');
+  }, [showToast]);
+
+  const weekDates = useMemo(() => getWeekDates(), []);
+
+  const todayDoneCount = useMemo(
+    () =>
+      habits.filter((h) => getHabitLog(h.id, activeDate, logsMap).status === 'done')
+        .length,
+    [habits, activeDate, logsMap]
+  );
+
+  const categoryCounts = useMemo(() => {
+    return CATEGORIES.map((cat) => [
+      cat,
+      habits.filter((h) => normalizeCategory(h.category) === cat).length,
+    ]).filter(([, count]) => count > 0);
+  }, [habits]);
+
+  const currentMark = useMemo(
+    () => getDailyMark(activeDate, dailyMarks),
+    [activeDate, dailyMarks]
+  );
+
+  const sidebarContent = (
+    <>
+      <div className="sidebar-brand">
+        <StintLogo size={26} showWordmark />
+        <button
+          type="button"
+          className="icon-btn"
+          style={{ marginLeft: 'auto' }}
+          onClick={toggleTheme}
+          aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+          aria-pressed={theme === 'dark'}
+        >
+          {theme === 'light' ? <Moon size={15} strokeWidth={1.5} /> : <Sun size={15} strokeWidth={1.5} />}
+        </button>
+      </div>
+
+      <div className="sidebar-label">Sheets</div>
+      <nav className="sidebar-nav" aria-label="Primary">
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const selected = page === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`nav-item ${selected ? 'selected' : ''}`}
+              aria-current={selected ? 'page' : undefined}
+              onClick={() => {
+                setPage(id);
+                setMobileDrawerOpen(false);
+              }}
+            >
+              {selected && (
+                <motion.span
+                  layoutId="sidebar-pill"
+                  className="nav-pill-bg"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                />
+              )}
+              <Icon size={15} strokeWidth={1.5} aria-hidden="true" />
+              <span>{label}</span>
+              {id === 'Today' && (
+                <span className="nav-count num-tabular">
+                  {todayDoneCount}/{habits.length}
+                </span>
+              )}
+              {id === 'Rituals' && (
+                <span className="nav-count num-tabular">{habits.length}</span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {categoryCounts.length > 0 && (
+        <div className="sidebar-section">
+          <div className="sidebar-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>Focus Areas</span>
+            {categoryFilter !== 'All' && (
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('All')}
+                style={{
+                  border: 0,
+                  background: 'transparent',
+                  color: 'var(--terracotta)',
+                  fontSize: 10,
+                  textTransform: 'none',
+                  letterSpacing: 0,
+                  padding: 0,
+                }}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+          <div className="category-list">
+            {categoryCounts.map(([cat, count]) => {
+              const active = categoryFilter === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  className="category-row"
+                  aria-pressed={active}
+                  style={active ? { background: 'var(--paper-muted)', color: 'var(--ink)', fontWeight: 500 } : undefined}
+                  onClick={() => {
+                    setCategoryFilter((curr) => (curr === cat ? 'All' : cat));
+                    setPage('Today');
+                    setMobileDrawerOpen(false);
+                  }}
+                >
+                  <i
+                    className="category-dot"
+                    style={{ background: CATEGORY_ACCENTS[cat] || 'var(--sage)' }}
+                    aria-hidden="true"
+                  />
+                  <span>{cat}</span>
+                  <span className="num-tabular">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="sidebar-bottom" ref={profileMenuRef}>
+        <button
+          type="button"
+          className="secondary-btn"
+          style={{ width: '100%', justifyContent: 'space-between', marginBottom: 10 }}
+          onClick={() => {
+            setEditingHabit(null);
+            setRitualModalOpen(true);
+            setMobileDrawerOpen(false);
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Plus size={14} strokeWidth={1.75} />
+            <span>Add a ritual</span>
+          </span>
+          <span className="font-mono" style={{ fontSize: 10.5, color: 'var(--slateink)' }}>
+            N
+          </span>
+        </button>
+
+        <AnimatePresence>
+          {profileMenu && (
+            <motion.div
+              id="profile-menu"
+              className="profile-menu"
+              role="menu"
+              aria-label="Account menu"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.14 }}
+            >
+              <div className="profile-menu-head">
+                <small>LOCAL PROFILE</small>
+                <span>{userProfile.name}</span>
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                className="profile-menu-item"
+                onClick={() => {
+                  setProfileMenu(false);
+                  setMobileDrawerOpen(false);
+                  setShareModalOpen(true);
+                }}
+              >
+                <Share2 size={14} aria-hidden="true" />
+                <span>Share progress card</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="profile-menu-item"
+                onClick={() => {
+                  setProfileMenu(false);
+                  setMobileDrawerOpen(false);
+                  setBackupModalOpen(true);
+                }}
+              >
+                <HardDrive size={14} aria-hidden="true" />
+                <span>Data &amp; Backup</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="profile-menu-item"
+                onClick={handleExportBackup}
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Export JSON</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <button
+          type="button"
+          className="profile-btn"
+          onClick={() => setProfileMenu((v) => !v)}
+          aria-label="Profile and backup menu"
+          aria-expanded={profileMenu}
+          aria-haspopup="menu"
+          aria-controls="profile-menu"
+        >
+          <span className="avatar">
+            {userProfile.initial || userProfile.name?.[0]?.toUpperCase() || 'Z'}
+          </span>
+          <div className="profile-meta">
+            <b>{userProfile.name}</b>
+            <small>{userProfile.subtitle || 'Anti-fragile mode'}</small>
+          </div>
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="app-shell">
+        <aside className="sidebar">{sidebarContent}</aside>
+
+        <div className="main">
+          <header className="mobile-header">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setMobileDrawerOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={17} strokeWidth={1.5} />
+            </button>
+            <StintLogo size={24} showWordmark />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                className="secondary-btn"
+                style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                onClick={() => {
+                  setEditingHabit(null);
+                  setRitualModalOpen(true);
+                }}
+              >
+                <Plus size={13} strokeWidth={2} />
+                <span>Habit</span>
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+              >
+                {theme === 'light' ? <Moon size={16} strokeWidth={1.5} /> : <Sun size={16} strokeWidth={1.5} />}
+              </button>
+            </div>
+          </header>
+
+          <AnimatePresence>
+            {mobileDrawerOpen && (
+              <>
+                <motion.div
+                  className="mobile-drawer-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setMobileDrawerOpen(false)}
+                />
+                <motion.aside
+                  className="mobile-drawer"
+                  initial={{ x: '-100%' }}
+                  animate={{ x: 0 }}
+                  exit={{ x: '-100%' }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => setMobileDrawerOpen(false)}
+                      aria-label="Close navigation"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                  {sidebarContent}
+                </motion.aside>
+              </>
+            )}
+          </AnimatePresence>
+
+          <main className="content-wrap">
+            <AnimatePresence mode="wait">
+              {page === 'Today' && (
+                <motion.div
+                  key="today"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <TodayView
+                    habits={habits}
+                    logsMap={logsMap}
+                    activeDate={activeDate}
+                    onSelectDate={setActiveDate}
+                    weekDates={weekDates}
+                    categoryFilter={categoryFilter}
+                    onResetFilter={() => setCategoryFilter('All')}
+                    onToggleHabit={handleToggleHabit}
+                    onStepCounter={handleStepCounter}
+                    onOpenRestModal={(habit, log) => setRestTarget({ habit, log })}
+                    dailyMark={currentMark}
+                    onSetMood={handleSetMood}
+                    onSaveDailyMark={handleSaveDailyMark}
+                    userName={userProfile.name}
+                    storageRisk={storageRisk}
+                    onOpenBackup={() => setBackupModalOpen(true)}
+                    onDismissBackupBanner={handleDismissBackupBanner}
+                    onOpenNewRitual={() => {
+                      setEditingHabit(null);
+                      setRitualModalOpen(true);
+                    }}
+                  />
+                </motion.div>
+              )}
+
+              {page === 'Insights' && (
+                <motion.div
+                  key="insights"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <InsightsView
+                    habits={habits}
+                    logsMap={logsMap}
+                    dailyMarks={dailyMarks}
+                    activeDate={activeDate}
+                    onOpenShare={() => setShareModalOpen(true)}
+                  />
+                </motion.div>
+              )}
+
+              {page === 'Rituals' && (
+                <motion.div
+                  key="rituals"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <RitualsView
+                    habits={habits}
+                    logsMap={logsMap}
+                    activeDate={activeDate}
+                    onOpenNew={() => {
+                      setEditingHabit(null);
+                      setRitualModalOpen(true);
+                    }}
+                    onEditHabit={(habit) => {
+                      setEditingHabit(habit);
+                      setRitualModalOpen(true);
+                    }}
+                    onDeleteHabit={handleDeleteHabit}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </main>
+        </div>
+
+        <NewRitualModal
+          open={ritualModalOpen}
+          initialHabit={editingHabit}
+          onClose={() => {
+            setRitualModalOpen(false);
+            setEditingHabit(null);
+          }}
+          onSave={handleSaveRitual}
+        />
+
+        <PlannedRestModal
+          open={Boolean(restTarget)}
+          habit={restTarget?.habit}
+          log={restTarget?.log}
+          date={activeDate}
+          onClose={() => setRestTarget(null)}
+          onSelectReason={handleSelectSkipReason}
+          onClearSkip={handleClearSkip}
+        />
+
+        <ShareMomentumModal
+          open={shareModalOpen}
+          onClose={() => setShareModalOpen(false)}
+          state={appState}
+          activeDate={activeDate}
+          onToast={(msg) => showToast(msg)}
+        />
+
+        <DataBackupModal
+          open={backupModalOpen}
+          onClose={() => setBackupModalOpen(false)}
+          user={userProfile}
+          state={appState}
+          storagePersisted={storagePersisted}
+          onUpdateName={handleUpdateName}
+          onExport={handleExportBackup}
+          onImportMerge={handleImportMerge}
+          onImportReplace={handleImportReplace}
+          onGenerateHash={handleGenerateHash}
+          onSaveToFile={handleSaveToFile}
+          onResetAll={handleResetAll}
+          onOpenShare={() => setShareModalOpen(true)}
+          onToast={(msg) => showToast(msg)}
+        />
+
+        <HashImportDialog
+          open={hashImportState.open}
+          payload={hashImportState.payload}
+          error={hashImportState.error}
+          onMerge={() => handleImportMerge(hashImportState.payload)}
+          onReplace={() => handleImportReplace(hashImportState.payload)}
+          onIgnore={handleIgnoreHashImport}
+        />
+
+        <Toast toast={toast} onDismiss={() => setToast(null)} />
+      </div>
+    </MotionConfig>
+  );
 }
-function DaymarkMark(){return <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M21.8 5.2a12.2 12.2 0 1 0 5 16.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/><path d="M11.2 24.8a9.3 9.3 0 1 0-3.8-12.6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/></svg>}
+
 export default App;

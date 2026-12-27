@@ -1,0 +1,239 @@
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --font-serif: 'Newsreader', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Warm Ink-on-Paper Palette */
+  --paper-50: #FCFBF8;
+  --paper-100: #F7F5F0;
+  --paper-200: #EFECE4;
+  --paper-300: #E4DFD4;
+  --paper-400: #CFC8BA;
+
+  --ink-950: #161412;
+  --ink-900: #1F1D1A;
+  --ink-800: #2E2A26;
+  --ink-700: #49443E;
+  --ink-500: #787168;
+  --ink-400: #A39C92;
+
+  /* Editorial Accents */
+  --sage: #4D7C5F;
+  --sage-soft: #EBF2ED;
+  --terracotta: #B85B3F;
+  --terracotta-soft: #F8ECE8;
+  --ochre: #A97428;
+  --ochre-soft: #F9F3E6;
+  --slateink: #4A647D;
+  --slateink-soft: #ECF1F5;
+
+  /* Semantic Aliases */
+  --paper: var(--paper-100);
+  --paper-card: var(--paper-50);
+  --paper-muted: var(--paper-200);
+  --ink: var(--ink-900);
+  --ink-secondary: var(--ink-700);
+  --slateink-text: var(--ink-500);
+  --border: var(--paper-300);
+  --border-strong: var(--paper-400);
+
+  /* Heatmap Ramp */
+  --heat-0: var(--paper-200);
+  --heat-1: rgba(77, 124, 95, 0.28);
+  --heat-2: rgba(77, 124, 95, 0.58);
+  --heat-3: var(--sage);
+
+  --shadow-soft: 0 2px 10px rgba(31, 29, 26, 0.04);
+  --shadow-elevated: 0 14px 36px rgba(31, 29, 26, 0.12);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 9999px;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper-50: #1F1D1A;
+  --paper-100: #161412;
+  --paper-200: #26221E;
+  --paper-300: #2E2A26;
+  --paper-400: #3E3934;
+
+  --ink-950: #FCFBF8;
+  --ink-900: #F2EFE9;
+  --ink-800: #E4DFD4;
+  --ink-700: #B8B2A8;
+  --ink-500: #8C857B;
+  --ink-400: #6B655D;
+
+  --sage: #4D7C5F;
+  --sage-soft: #223329;
+  --terracotta: #B85B3F;
+  --terracotta-soft: #38221B;
+  --ochre: #A97428;
+  --ochre-soft: #352A18;
+  --slateink: #4A647D;
+  --slateink-soft: #1E2832;
+
+  --paper: var(--paper-100);
+  --paper-card: var(--paper-50);
+  --paper-muted: var(--paper-200);
+  --ink: var(--ink-900);
+  --ink-secondary: var(--ink-700);
+  --slateink-text: var(--ink-500);
+  --border: var(--paper-300);
+  --border-strong: var(--paper-400);
+
+  --heat-0: var(--paper-200);
+  --heat-1: rgba(77, 124, 95, 0.34);
+  --heat-2: rgba(77, 124, 95, 0.64);
+  --heat-3: var(--sage);
+
+  --shadow-soft: 0 2px 12px rgba(22, 20, 18, 0.28);
+  --shadow-elevated: 0 16px 40px rgba(22, 20, 18, 0.5);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-width: 320px;
+  overflow-x: clip;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--sage);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--sage);
+  color: var(--paper-50);
+}
+
+/* Subtle Paper Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--paper-400) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--paper-400);
+  border-radius: var(--radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-500);
+}
+
+/* Typography Utilities */
+.font-serif {
+  font-family: var(--font-serif);
+}
+
+.font-sans {
+  font-family: var(--font-sans);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+}
+
+.grid-flow-col {
+  grid-auto-flow: column;
+}
+
+.grid-rows-7 {
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+}
+
+@keyframes inkStamp {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.65;
+  }
+  55% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-stamp {
+  animation: inkStamp 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-stamp,
+  .animate-fade-up {
+    animation: none !important;
+  }
+}

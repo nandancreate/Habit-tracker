@@ -1,0 +1,15 @@
+<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .step-base { fill: #1B1917; opacity: 0.45; }
+    .step-mid  { fill: #1B1917; }
+    .step-top  { fill: #B85B3F; }
+    @media (prefers-color-scheme: dark) {
+      .step-base { fill: #F5F3EE; opacity: 0.45; }
+      .step-mid  { fill: #F5F3EE; }
+      .step-top  { fill: #C96B4E; }
+    }
+  </style>
+  <rect class="step-base" x="6" y="27.5" width="15" height="6" rx="3"/>
+  <rect class="step-mid"  x="12.5" y="17" width="15" height="6" rx="3"/>
+  <rect class="step-top"  x="19" y="6.5" width="15" height="6" rx="3"/>
+</svg>
