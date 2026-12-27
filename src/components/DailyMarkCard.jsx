@@ -108,7 +108,7 @@ export default function DailyMarkCard({ date, mark, onSave, onSetMood }) {
 
       <textarea
         className="mark-input"
-        rows={2}
+        rows={1}
         maxLength={MAX_NOTE_LENGTH}
         value={note}
         onChange={(e) => {

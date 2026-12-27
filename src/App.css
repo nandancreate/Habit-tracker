@@ -949,10 +949,11 @@
   border-bottom: 1px solid var(--border);
   border-radius: 0;
   background: transparent;
-  padding: 10px 2px;
+  padding: 8px 2px;
   font-family: var(--font-serif);
   font-style: italic;
   font-size: 15.5px;
+  line-height: 1.5;
   color: var(--ink-900);
   resize: none;
   transition: border-color 0.15s ease;
@@ -964,7 +965,7 @@
 
 .mark-input:focus {
   outline: none;
-  border-bottom-color: var(--ink-900);
+  border-bottom-color: var(--sage);
 }
 
 .mark-footer {
