@@ -1,0 +1,140 @@
+{
+  "title": "stint — Product Launch Video (V2)",
+  "fps": 60,
+  "width": 1920,
+  "height": 1080,
+  "durationInFrames": 1380,
+  "durationSeconds": 23,
+  "palette": {
+    "background": "#F7F5F0",
+    "surface": "#FCFBF8",
+    "surfaceMuted": "#EFECE4",
+    "border": "#E4DFD4",
+    "ink": "#1F1D1A",
+    "inkMuted": "#787168",
+    "accent": "#B85B3F",
+    "sage": "#4D7C5F",
+    "ochre": "#A97428"
+  },
+  "fonts": {
+    "sans": "Plus Jakarta Sans",
+    "serif": "Newsreader",
+    "mono": "JetBrains Mono"
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "name": "Hook",
+      "startFrame": 0,
+      "endFrame": 132,
+      "durationInFrames": 132,
+      "startSec": 0,
+      "endSec": 2.2,
+      "transitionOut": "hard-cut",
+      "copy": {
+        "eyebrow": "NO ACCOUNTS · NO TRACKING",
+        "headline": "Habit trackers shouldn't feel like surveillance.",
+        "subline": "Just warm paper, honest momentum, and today."
+      }
+    },
+    {
+      "id": "reveal",
+      "name": "Brand Reveal",
+      "startFrame": 132,
+      "endFrame": 288,
+      "durationInFrames": 156,
+      "startSec": 2.2,
+      "endSec": 4.8,
+      "transitionOut": "wipe-left",
+      "copy": {
+        "brand": "stint",
+        "tagline": "Small stints, lasting change.",
+        "meta": "LOCAL-FIRST DAILY RITUALS"
+      },
+      "assets": ["stint-mark.svg"]
+    },
+    {
+      "id": "hero-montage",
+      "name": "Hero Montage",
+      "startFrame": 288,
+      "endFrame": 1212,
+      "durationInFrames": 924,
+      "startSec": 4.8,
+      "endSec": 20.2,
+      "beats": [
+        {
+          "id": "today-sheet",
+          "startFrame": 288,
+          "endFrame": 519,
+          "durationInFrames": 231,
+          "transitionOut": "wipe-up",
+          "eyebrow": "TODAY'S SHEET",
+          "headline": "Show up, or take a planned rest.",
+          "asset": "ui-today.png"
+        },
+        {
+          "id": "insights-heatmap",
+          "startFrame": 519,
+          "endFrame": 750,
+          "durationInFrames": 231,
+          "transitionOut": "hard-cut",
+          "eyebrow": "90-DAY INK MAP",
+          "headline": "Anti-fragile momentum that honors rest.",
+          "asset": "ui-insights.png"
+        },
+        {
+          "id": "share-card",
+          "startFrame": 750,
+          "endFrame": 981,
+          "durationInFrames": 231,
+          "transitionOut": "wipe-left",
+          "eyebrow": "CLIENT-SIDE STAMP CARD",
+          "headline": "Share progress as a local PNG. Zero uploads.",
+          "asset": "ui-share-card.png"
+        },
+        {
+          "id": "local-durability",
+          "startFrame": 981,
+          "endFrame": 1212,
+          "durationInFrames": 231,
+          "transitionOut": "hard-cut",
+          "eyebrow": "100% LOCAL-FIRST",
+          "headline": "One-click .stint.json & #hash recovery.",
+          "asset": "ui-backup.png"
+        }
+      ]
+    },
+    {
+      "id": "outro",
+      "name": "Outro & CTA",
+      "startFrame": 1212,
+      "endFrame": 1380,
+      "durationInFrames": 168,
+      "startSec": 20.2,
+      "endSec": 23.0,
+      "copy": {
+        "headline": "Small stints, lasting change.",
+        "subline": "100% local-first · Zero login · Self-hosted",
+        "url": "stint-habit-tracker.pages.dev",
+        "cta": "Open stint"
+      }
+    }
+  ],
+  "audioCues": [
+    { "id": "bed", "type": "music", "file": "audio/bed.mp3", "startFrame": 0, "endFrame": 1380, "volume": 0.15 },
+    { "id": "tick-hook-1", "type": "sfx", "file": "audio/tick.wav", "startFrame": 6, "volume": 0.45 },
+    { "id": "tick-hook-2", "type": "sfx", "file": "audio/tick.wav", "startFrame": 18, "volume": 0.4 },
+    { "id": "thud-reveal", "type": "sfx", "file": "audio/thud.wav", "startFrame": 132, "volume": 0.65 },
+    { "id": "tick-reveal-word", "type": "sfx", "file": "audio/tick.wav", "startFrame": 156, "volume": 0.4 },
+    { "id": "whoosh-montage", "type": "sfx", "file": "audio/whoosh.wav", "startFrame": 288, "volume": 0.5 },
+    { "id": "click-habit", "type": "sfx", "file": "audio/ui-click.wav", "startFrame": 388, "volume": 0.6 },
+    { "id": "whoosh-beat-2", "type": "sfx", "file": "audio/whoosh.wav", "startFrame": 519, "volume": 0.45 },
+    { "id": "tick-beat-2", "type": "sfx", "file": "audio/tick.wav", "startFrame": 545, "volume": 0.35 },
+    { "id": "click-share-flip", "type": "sfx", "file": "audio/ui-click.wav", "startFrame": 830, "volume": 0.55 },
+    { "id": "click-share-dl", "type": "sfx", "file": "audio/ui-click.wav", "startFrame": 910, "volume": 0.55 },
+    { "id": "whoosh-beat-4", "type": "sfx", "file": "audio/whoosh.wav", "startFrame": 981, "volume": 0.45 },
+    { "id": "click-backup", "type": "sfx", "file": "audio/ui-click.wav", "startFrame": 1080, "volume": 0.6 },
+    { "id": "thud-outro", "type": "sfx", "file": "audio/thud.wav", "startFrame": 1212, "volume": 0.65 },
+    { "id": "click-outro-cta", "type": "sfx", "file": "audio/ui-click.wav", "startFrame": 1310, "volume": 0.55 }
+  ]
+}

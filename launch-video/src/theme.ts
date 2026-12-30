@@ -1,0 +1,37 @@
+export const THEME = {
+  colors: {
+    background: '#F7F5F0',
+    surface: '#FCFBF8',
+    surfaceMuted: '#EFECE4',
+    border: '#E4DFD4',
+    borderStrong: '#CFC8BA',
+    ink: '#1F1D1A',
+    inkSecondary: '#49443E',
+    inkMuted: '#787168',
+    inkSubtle: '#A39C92',
+    accent: '#B85B3F',
+    accentSoft: '#F8ECE8',
+    sage: '#4D7C5F',
+    sageSoft: '#EBF2ED',
+    ochre: '#A97428',
+    ochreSoft: '#F9F3E6',
+  },
+  fonts: {
+    sans: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
+    serif: "'Newsreader', Georgia, serif",
+    mono: "'JetBrains Mono', ui-monospace, monospace",
+  },
+  spacing: {
+    pageX: 96,
+    pageY: 72,
+    gapSm: 12,
+    gapMd: 24,
+    gapLg: 40,
+  },
+  springs: {
+    snappy: { damping: 24, stiffness: 280, mass: 0.8 },
+    smooth: { damping: 30, stiffness: 180, mass: 1.0 },
+    camera: { damping: 34, stiffness: 120, mass: 1.2 },
+    stamp: { damping: 18, stiffness: 320, mass: 0.7 },
+  },
+} as const;

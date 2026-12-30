@@ -4,6 +4,8 @@
 
 ![stint preview](docs/stint-preview.png)
 
+> **Launch Video:** [Watch the 23s 1080p60 launch video (MP4)](docs/stint-launch.mp4) — built with Remotion in [`launch-video/`](launch-video/).
+
 A calm, local-first habit tracker built with React and Vite, deployed as a static app on Cloudflare Pages.
 
 ## Local-first features
