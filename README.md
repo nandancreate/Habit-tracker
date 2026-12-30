@@ -2,9 +2,11 @@
 
 **Live app:** [https://stint-habit-tracker.pages.dev](https://stint-habit-tracker.pages.dev) ([deployment](https://7b9ccdfe.stint-habit-tracker.pages.dev))
 
-![stint preview](docs/stint-preview.png)
+![stint launch demo](docs/stint-launch.gif)
 
-> **Launch Video:** [Watch the 23s 1080p60 launch video (MP4)](docs/stint-launch.mp4) — built with Remotion in [`launch-video/`](launch-video/).
+> **Full 1080p60 Video (with audio):** [Download `stint-launch.mp4`](https://raw.githubusercontent.com/nandancreate/Habit-tracker/main/docs/stint-launch.mp4) · Remotion source in [`launch-video/`](launch-video/)
+
+![stint preview](docs/stint-preview.png)
 
 A calm, local-first habit tracker built with React and Vite, deployed as a static app on Cloudflare Pages.
 
